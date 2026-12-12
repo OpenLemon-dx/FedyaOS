@@ -1,0 +1,9 @@
+{
+  "id": "example_hello",
+  "name": "Example Hello",
+  "version": "0.1.0",
+  "author": "OpenLemon",
+  "min_fedya_os": "0.1.0",
+  "min_zest": "9.0.0",
+  "enabled_by_default": true
+}

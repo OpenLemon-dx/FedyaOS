@@ -1,0 +1,43 @@
+# Пример settings.toml для FedyaOS.
+# Скопируйте файл в корень CIRCUITPY под именем settings.toml и заполните
+# значения под своё устройство. Этот файл НЕ заменяется при OTA-обновлениях.
+
+# Wi-Fi настраивает Zest/CircuitPython до запуска code.py.
+# Раскомментируйте и укажите свои данные (в репозиторий их не добавляйте):
+# CIRCUITPY_WIFI_SSID = "your_wifi_name"
+# CIRCUITPY_WIFI_PASSWORD = "your_wifi_password"
+
+# Базовый URL вашего API. Значения по умолчанию нет намеренно.
+# Без него относительные HTTP/OTA-пути (например, update.json) не используются.
+# api_base_url = "ваш_базовый_URL_API"
+
+# device_token сюда вручную вписывать не требуется: после claim он хранится
+# в защищённом user_config.json. device_id также можно задать через user_config.
+
+# Уровень логирования FedyaOS: DEBUG, INFO, WARN или ERROR.
+log_level = "INFO"
+
+# Период основного цикла ctx.run() в секундах (минимум 0.05).
+tick_period = 0.5
+
+# Если версия Zest доступна из настроек/окружения, FedyaOS дополнительно
+# проверит min_zest_version у ОС, обновлений и min_zest у плагинов.
+# zest_version = "9.0.0"
+
+# Политика обновлений. По умолчанию автоматические проверки выключены.
+update_enabled = false
+update_check_on_start = true
+# Интервал в секундах; 0 — только проверка при старте и ручные запросы.
+update_interval = 21600
+# Пауза перед повтором после сетевой ошибки.
+update_retry_interval = 900
+# Относительный путь к манифесту на api_base_url либо явный URL из конфига.
+update_manifest_path = "update.json"
+# Установка без подтверждения через событие. Рекомендуется false.
+update_auto_install = false
+# Защитные лимиты OTA для ESP32-S3 N16R8 (на один файл / на пакет).
+update_max_file_bytes = 1048576
+update_max_total_bytes = 4194304
+
+# Настройка штатного примера plugins/example_hello.
+example_hello_message = "Привет от ФЕДИ!"
