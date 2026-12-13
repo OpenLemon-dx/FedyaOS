@@ -5,7 +5,7 @@
 :func:`boot`.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 FEDYAOS_VERSION = __version__
 OS_ID = "fedyaos"
 
@@ -16,6 +16,48 @@ EVENT_UPDATE_CHECK_SUFFIX = "update_check"
 EVENT_UPDATE_INSTALL_SUFFIX = "update_install"
 EVENT_UPDATE_APPLIED_SUFFIX = "update_applied"
 EVENT_UPDATE_ERROR_SUFFIX = "update_error"
+
+#: Ключ ``settings.toml`` / ``user_config.json`` с версией прошивки Zest.
+ZEST_VERSION_KEY = "zest_version"
+#: Переменная окружения с той же версией (Zest может выставлять её сама).
+ZEST_VERSION_ENV = "ZEST_VERSION"
+
+
+def resolve_zest_version(explicit=None, config=None):
+    """Определить версию Zest без зашитых значений в коде.
+
+    Порядок: явный аргумент ``create_kernel(zest_version=...)`` →
+    ``settings.toml`` / ``user_config.json`` (``zest_version``) →
+    ``os.getenv("zest_version")`` / ``os.getenv("ZEST_VERSION")`` →
+    ``sys.implementation.version`` (CircuitPython/Zest — это и есть версия
+    прошивки, см. ``FEDYALIB_SPEC`` §7.2).
+
+    :param explicit: версия от вызывающего кода или ``None``
+    :param config: ``ConfigManager``; без него проверяется только окружение
+    :return: строка версии или ``None``, если версия неизвестна
+    """
+    if explicit:
+        text = str(explicit).strip()
+        if text:
+            return text
+    if config is not None:
+        configured = config.get(ZEST_VERSION_KEY)
+        if configured:
+            text = str(configured).strip()
+            if text:
+                return text
+    try:
+        import os as _os
+
+        for env_name in (ZEST_VERSION_KEY, ZEST_VERSION_ENV):
+            value = _os.getenv(env_name)
+            if value:
+                text = str(value).strip()
+                if text:
+                    return text
+    except (AttributeError, OSError):
+        pass
+    return runtime_version()
 
 
 def event_name(os_id, suffix):
@@ -61,6 +103,13 @@ def _error_text(error, limit=240):
 
 # Импорты внизу намеренно: подмодули используют константы выше, а циклического
 # импорта не возникает. Сами подмодули не выполняют операций ввода-вывода.
+from .compat import (
+    CIRCUITPYTHON_NAMES,
+    log_exception,
+    print_exception,
+    runtime_info,
+    runtime_version,
+)
 from .plugin_manager import PluginError, PluginManager, get_plugin_manager
 from .updater import Updater, cleanup_temporaries
 from .kernel import FedyaOS, boot, create_kernel
@@ -76,6 +125,12 @@ __all__ = [
     "EVENT_UPDATE_APPLIED_SUFFIX",
     "EVENT_UPDATE_ERROR_SUFFIX",
     "event_name",
+    "ZEST_VERSION_KEY",
+    "ZEST_VERSION_ENV",
+    "runtime_info",
+    "runtime_version",
+    "print_exception",
+    "log_exception",
     "FedyaOS",
     "create_kernel",
     "boot",

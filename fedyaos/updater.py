@@ -31,6 +31,7 @@ from fedyalib import (
     stage_files,
 )
 
+from .compat import log_exception
 from . import (
     EVENT_UPDATE_APPLIED_SUFFIX,
     EVENT_UPDATE_CHECK_SUFFIX,
@@ -40,6 +41,7 @@ from . import (
     _error_text,
     _join_path,
     event_name,
+    resolve_zest_version,
 )
 
 DEFAULT_MANIFEST_PATH = "update.json"
@@ -287,10 +289,8 @@ class Updater(object):
         cfg = self.ctx.config
 
         if self.zest_version is None:
-            configured_zest = cfg.get("zest_version")
-            self.zest_version = (
-                str(configured_zest).strip() if configured_zest else None
-            )
+            # settings.toml/user_config.json → env → sys.implementation.version.
+            self.zest_version = resolve_zest_version(None, cfg)
         if self.manifest_path is None:
             self.manifest_path = cfg.get(
                 "update_manifest_path", DEFAULT_MANIFEST_PATH
@@ -467,7 +467,7 @@ class Updater(object):
             self._report_error("install", error)
 
     def _report_error(self, operation, error):
-        self.ctx.log.exception("Ошибка OTA, операция {}", error, operation)
+        log_exception(self.ctx.log, "Ошибка OTA, операция {}", error, operation)
         self.ctx.emit(
             self.error_event,
             {"operation": operation, "error": _error_text(error)},

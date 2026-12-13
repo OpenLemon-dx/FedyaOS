@@ -24,7 +24,13 @@ from fedyalib import (
     load_manifest,
 )
 
-from . import DEFAULT_TICK_PERIOD, FEDYAOS_VERSION, _join_path
+from . import (
+    DEFAULT_TICK_PERIOD,
+    FEDYAOS_VERSION,
+    _join_path,
+    resolve_zest_version,
+)
+from .compat import log_exception
 from .plugin_manager import PluginManager
 from .updater import Updater, cleanup_temporaries
 
@@ -143,8 +149,10 @@ class FedyaOS(object):
         try:
             self.updater.start()
         except Exception as error:
-            self.ctx.log.exception(
-                "OTA не инициализировано; остальная ОС продолжает старт", error
+            log_exception(
+                self.ctx.log,
+                "OTA не инициализировано; остальная ОС продолжает старт",
+                error,
             )
             self.updater.enabled = False
             self.updater.close()
@@ -277,8 +285,11 @@ class FedyaOS(object):
             # Не логируем keys/values: среди ключей может быть device_token.
             self.ctx.log.debug("Кэш конфигурации обновлён: {}", file_name)
         except Exception as error:
-            self.ctx.log.exception(
-                "Не удалось перечитать конфигурацию {}", error, file_name
+            log_exception(
+                self.ctx.log,
+                "Не удалось перечитать конфигурацию {}",
+                error,
+                file_name,
             )
 
     def _on_shutdown(self, _event):
@@ -316,14 +327,17 @@ def create_kernel(
     )
     ctx.log.set_level(level_value(ctx.config.get("log_level", "INFO")))
 
-    if zest_version is None:
-        # ConfigManager также проверяет ZEST_VERSION через os.getenv.
-        configured_zest = ctx.config.get("zest_version")
-        zest_version = str(configured_zest).strip() if configured_zest else None
+    # Версия Zest: аргумент → settings.toml/user_config.json → env →
+    # sys.implementation.version (CircuitPython 10.x = Zest 10.x).
+    zest_version = resolve_zest_version(zest_version, ctx.config)
     if not is_zest_compatible(manifest, zest_version):
         raise OtaError(
-            "{} требует Zest >= {} (текущая {})".format(
-                path, manifest.get("min_zest_version"), zest_version
+            "{} требует Zest/CircuitPython >= {} (текущая {}); "
+            "FedyaOS {} рассчитана на CircuitPython 10.x".format(
+                path,
+                manifest.get("min_zest_version"),
+                zest_version,
+                FEDYAOS_VERSION,
             )
         )
 
@@ -333,7 +347,7 @@ def create_kernel(
             ctx.log.debug("Очистка завершена: {} tmp-файлов", removed)
     except Exception as error:
         # Очистка best-effort не должна препятствовать загрузке.
-        ctx.log.exception("Не удалось полностью очистить .tmp", error)
+        log_exception(ctx.log, "Не удалось полностью очистить .tmp", error)
 
     return FedyaOS(
         ctx, manifest=manifest, base_dir=base_dir, zest_version=zest_version

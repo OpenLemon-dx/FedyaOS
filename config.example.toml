@@ -1,18 +1,24 @@
-# Пример settings.toml для FedyaOS.
+# Пример settings.toml для FedyaOS на CircuitPython 10.x (Zest 10.x).
 # Скопируйте файл в корень CIRCUITPY под именем settings.toml и заполните
 # значения под своё устройство. Этот файл НЕ заменяется при OTA-обновлениях.
+#
+# Формат — плоский мини-TOML из fedyalib: KEY = value, строки в кавычках,
+# true/false, числа. Массивы и вложенные таблицы не поддерживаются; ключи
+# лучше держать плоскими lower_snake_case.
 
-# Wi-Fi настраивает Zest/CircuitPython до запуска code.py.
+# Wi-Fi настраивает Zest/CircuitPython до запуска code.py. Имена переменных
+# с префиксом CIRCUITPY_WIFI_* — стандартные для CircuitPython 10.x.
 # Раскомментируйте и укажите свои данные (в репозиторий их не добавляйте):
 # CIRCUITPY_WIFI_SSID = "your_wifi_name"
 # CIRCUITPY_WIFI_PASSWORD = "your_wifi_password"
 
 # Базовый URL вашего API. Значения по умолчанию нет намеренно.
-# Без него относительные HTTP/OTA-пути (например, update.json) не используются.
+# Без него относительные HTTP/OTA-пути (например update.json) не используются,
+# а ленивый ctx.http даже не создаётся.
 # api_base_url = "ваш_базовый_URL_API"
 
-# device_token сюда вручную вписывать не требуется: после claim он хранится
-# в защищённом user_config.json. device_id также можно задать через user_config.
+# device_token вручную вписывать не требуется: после claim он хранится в
+# защищённом user_config.json. device_id также можно задать через user_config.
 
 # Уровень логирования FedyaOS: DEBUG, INFO, WARN или ERROR.
 log_level = "INFO"
@@ -20,9 +26,10 @@ log_level = "INFO"
 # Период основного цикла ctx.run() в секундах (минимум 0.05).
 tick_period = 0.5
 
-# Если версия Zest доступна из настроек/окружения, FedyaOS дополнительно
-# проверит min_zest_version у ОС, обновлений и min_zest у плагинов.
-# zest_version = "9.0.0"
+# Версия Zest для проверок min_zest_version/min_zest. Если ключ не задан,
+# FedyaOS берёт версию из sys.implementation.version (CircuitPython 10.x —
+# это Zest 10.x). Задавайте явно только для отладки или нестандартной сборки.
+# zest_version = "10.0.0"
 
 # Политика обновлений. По умолчанию автоматические проверки выключены.
 update_enabled = false
