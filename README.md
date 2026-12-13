@@ -1,10 +1,12 @@
 # FedyaOS
 
-**FedyaOS** — официальная открытая операционная система умной колонки **«ФЕДЯ»** проекта OpenLemon. Она работает на прошивке **Zest** (форк CircuitPython 9.x для ESP32-S3 N16R8: 16 МБ Flash и 8 МБ PSRAM) и использует **`fedyalib`** как неизменяемый базовый SDK.
+**FedyaOS 0.2.0** — официальная открытая операционная система умной колонки **«ФЕДЯ»** проекта OpenLemon. Она работает на прошивке **Zest** (форк **CircuitPython 10.x** для ESP32-S3 N16R8: 16 МБ Flash и 8 МБ PSRAM) и использует **`fedyalib 0.1.0`** как неизменяемый базовый SDK.
 
 FedyaOS отвечает за старт и завершение системы, жизненный цикл, загрузку и изоляцию плагинов, стандартные системные обработчики и безопасную политику OTA-обновлений. Низкоуровневые события, конфигурация, HTTP и OTA-примитивы не дублируются — ядро вызывает только публичный API `fedyalib`.
 
 > Разработчикам плагинов и форков: см. [FEDYAOS_DEV_GUIDE.md](FEDYAOS_DEV_GUIDE.md). Единственный источник истины по SDK — [FEDYALIB_SPEC.md в репозитории fedyalib](https://github.com/OpenLemon-dx/fedyalib/blob/main/FEDYALIB_SPEC.md).
+
+> **Новое в 0.2.0:** переход на CircuitPython 10.x/Zest 10.x. Учтены изменения прошивки (удалён `sys.print_exception`), добавлен `fedyaos/compat.py`, версия Zest определяется автоматически из `sys.implementation.version`, пороги `min_zest_version` подняты до `10.0.0`.
 
 ## Содержание
 
@@ -16,14 +18,16 @@ FedyaOS отвечает за старт и завершение системы,
 - [Плагины](#плагины)
 - [OTA-обновления](#ota-обновления)
 - [Защита пользовательских данных](#защита-пользовательских-данных)
+- [Совместимость с CircuitPython 10.x](#совместимость-с-circuitpython-10x)
 - [Форки и аппаратная интеграция](#форки-и-аппаратная-интеграция)
 - [Ограничения и модель безопасности](#ограничения-и-модель-безопасности)
+- [Host-тесты](#host-тесты)
 
 ## Место в экосистеме
 
 | Слой | Ответственность | Чего слой не делает |
 |---|---|---|
-| **Zest** | C-прошивка CircuitPython 9.x, ESP32-S3, Flash/PSRAM, `CIRCUITPY`, Wi-Fi, драйверы портов | Не содержит прикладную политику FedyaOS |
+| **Zest** | C-прошивка CircuitPython 10.x, ESP32-S3, Flash/PSRAM, `CIRCUITPY`, Wi-Fi, драйверы портов | Не содержит прикладную политику FedyaOS |
 | **`fedyalib`** (`/lib/fedyalib/`) | `FedyaContext`, шина событий, `ConfigManager`, `Logger`, `HttpClient`, двухфазные OTA-примитивы | Не сканирует плагины и не выбирает политику обновлений конкретной ОС |
 | **FedyaOS** | `code.py`, `os.json`, ядро, менеджер `/plugins/`, системные хуки, проверка и установка OTA | Не переопределяет API SDK и не хранит серверные секреты |
 | **Custom OS / форк** | Свой сценарий колонки, аппаратный и речевой конвейер, другой `os_id`, собственная OTA-политика | Сохраняет контракт `fedyalib` и защищённые файлы |
@@ -37,6 +41,7 @@ fedyaos/
 ├── code.py
 ├── fedyaos/
 │   ├── __init__.py
+│   ├── compat.py
 │   ├── kernel.py
 │   ├── plugin_manager.py
 │   └── updater.py
@@ -44,6 +49,8 @@ fedyaos/
 │   └── example_hello/
 │       ├── plugin.json
 │       └── main.py
+├── tests/
+│   └── test_host.py
 ├── config.example.toml
 ├── README.md
 └── FEDYAOS_DEV_GUIDE.md
@@ -54,21 +61,25 @@ fedyaos/
 - **`os.json`** — манифест официальной ОС: `name`, `os_id`, `author`, `version`, `description`, `min_zest_version`, `min_fedyalib_version`.
 - **`code.py`** — тонкая точка входа на `CIRCUITPY`; явно гарантирует порядок `ctx.run()` → `ctx.shutdown()` → `kernel.close()`.
 - **`fedyaos/__init__.py`** — версия ядра, константы, `event_name()` и экспорты `FedyaOS`, `create_kernel()`, `boot()`, `PluginManager`, `Updater`.
+- **`fedyaos/compat.py`** — совместимость с CircuitPython 10.x: traceback через `traceback.print_exception`, определение версии Zest, `log_exception()`.
 - **`fedyaos/kernel.py`** — проверка манифеста, создание контекста, системные хуки, мост аппаратных событий и жизненный цикл.
 - **`fedyaos/plugin_manager.py`** — манифесты, плоское состояние, совместимость, импорт `main.py`, `setup(ctx)`, откат подписок, `teardown(ctx)`, счётчики сбоев.
 - **`fedyaos/updater.py`** — расписание, `update.json`, события OTA, проверка путей и staged-манифеста, установка через `stage_files()` + `apply_staged()`.
 - **`plugins/example_hello/`** — работающий пример: одноразовая подписка на `ready`, реакция на двойное нажатие, `PLUGIN_MESSAGE`, guarded-обработчик и полная отписка.
+- **`tests/test_host.py`** — host-тесты на CPython с настоящей `fedyalib`: жизненный цикл, изоляция плагинов, защита файлов, двухфазный OTA и эмуляция Zest 10 (без `sys.print_exception`).
 - **`config.example.toml`** — шаблон без реальных SSID, паролей, токенов и серверного URL по умолчанию.
 
 ## Установка и первый запуск
 
 ### Требования
 
-1. Плата ESP32-S3 **N16R8** с прошивкой **Zest 9.0.0+**.
-2. **`fedyalib 0.1.0+`**, установленная в `/lib/fedyalib/`.
-3. HTTP-зависимости из спецификации `fedyalib`, если нужны сеть/claim/OTA:
+1. Плата ESP32-S3 **N16R8** с прошивкой **Zest 10.0.0+** (CircuitPython 10.x). Порог задан в `os.json` (`min_zest_version`).
+2. **`fedyalib 0.1.0`**, установленная в `/lib/fedyalib/` (см. `FEDYALIB_SPEC.md`, §1).
+3. HTTP-зависимости из **бандла CircuitPython 10.x**, если нужны сеть/claim/OTA:
    - `/lib/adafruit_requests.mpy`;
    - `/lib/adafruit_connection_manager.mpy`.
+
+   `.mpy` из бандла другой мажорной версии может не загрузиться — берите файлы из `10.x` bundle (или исходные `.py` из того же бандла).
 
 Сам импорт FedyaOS и работа без сети не требуют открытия HTTP-сессии: `ctx.http` создаётся лениво.
 
@@ -107,7 +118,7 @@ update_enabled = false
 
 `device_token` получают через `ctx.http.claim(claim_code)` либо записывают средствами пользовательского provisioning в `user_config.json`. `ConfigManager` сохраняет соседние ключи, а HTTP-клиент сам добавляет `Authorization: Bearer ...` после привязки.
 
-После мягкой перезагрузки CircuitPython выполнит `code.py`. В консоли появятся сообщения о загрузке `example_hello` и готовности `fedyaos v0.1.0`.
+После мягкой перезагрузки CircuitPython выполнит `code.py`. В консоли появятся сообщения о загрузке `example_hello` и готовности `fedyaos v0.2.0`.
 
 ## Жизненный цикл
 
@@ -116,7 +127,7 @@ update_enabled = false
 `create_kernel()` и `kernel.start()` разделяют сборку и запуск, поэтому форк может добавить свои обработчики до входа в цикл:
 
 1. `fedyalib.load_manifest()` читает и валидирует `os.json`.
-2. Проверяется `min_fedyalib_version`. Если известна версия Zest (`zest_version` из аргумента, конфига или `ZEST_VERSION`), проверяется и `min_zest_version`.
+2. Проверяется `min_fedyalib_version`. Версия Zest определяется по порядку: аргумент `create_kernel(zest_version=...)` → `zest_version` в `settings.toml`/`user_config.json` → `os.getenv("zest_version")`/`os.getenv("ZEST_VERSION")` → `sys.implementation.version` (на CircuitPython 10.x это и есть Zest 10.x). При известной версии проверяется `min_zest_version`.
 3. `fedyalib.create_context(os_id=..., os_version=...)` создаёт единый `ctx`.
 4. Из конфигурации применяются `log_level` и `tick_period`.
 5. `fedyalib.cleanup_stale_tmp()` очищает осиротевшие `*.tmp` в корне, `fedyaos/`, `plugins/` и каталогах плагинов. Файлы `*.bak` специально не удаляются.
@@ -198,13 +209,17 @@ plugins/
 {
   "id": "example_hello",
   "name": "Example Hello",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "OpenLemon",
-  "min_fedya_os": "0.1.0",
-  "min_zest": "9.0.0",
+  "min_fedya_os": "0.2.0",
+  "min_zest": "10.0.0",
+  "min_circuitpython": "10.0.0",
+  "min_fedyalib_version": "0.1.0",
   "enabled_by_default": true
 }
 ```
+
+`min_zest` и `min_circuitpython` — взаимозаменяемые нижние границы прошивки (Zest — это форк CircuitPython, версии совпадают). Можно указывать любое из полей или оба; при неизвестной версии прошивки проверка по контракту `fedyalib` пропускается.
 
 Если `enabled_by_default` отсутствует, используется безопасное `false`. `min_fedya_os` сравнивается с версией **ядра** `fedyaos.__version__`, а не с маркетинговой версией форка из его `os.json`. Все версии сравниваются через `fedyalib.compare_versions()`.
 
@@ -299,7 +314,7 @@ HTTP-запрос выполняется синхронно и блокируе�
   "author": "OpenLemon",
   "version": "0.2.0",
   "description": "Исправления жизненного цикла и плагинов",
-  "min_zest_version": "9.0.0",
+  "min_zest_version": "10.0.0",
   "min_fedyalib_version": "0.1.0",
   "files": [
     {
@@ -344,6 +359,8 @@ HTTP-запрос выполняется синхронно и блокируе�
 
 > В `fedyalib 0.1.0` `download_file()` помещает тело одного файла в RAM и применяет `max_bytes` по `Content-Length`. FedyaOS дополнительно проверяет размер уже скачанного файла, но сервер обязан отдавать корректный `Content-Length`, чтобы слишком большой ответ был отклонён **до** выделения памяти под тело.
 
+> OTA-манифест может содержать `min_zest_version` для новой сборки: пакет, требующий Zest новее установленного, скачиваться не будет.
+
 ## Защита пользовательских данных
 
 | Файл | Владелец | Обычная запись | OTA |
@@ -358,6 +375,21 @@ HTTP-запрос выполняется синхронно и блокируе�
 В коде FedyaOS нет прямых `open(..., "w")` или `os.remove()` для этих четырёх путей. Атомарную запись владельца выполняет `ConfigManager` через временный файл и rename. OTA-пакет с любым зарезервированным путём отклоняется **до скачивания файлов**, а `fedyalib.apply_staged()` повторно проверяет список перед изменениями.
 
 Тем не менее перед любым обновлением рекомендуется резервная копия `CIRCUITPY`: защита конфигов не заменяет резервное копирование остальных пользовательских файлов и плагинов.
+
+## Совместимость с CircuitPython 10.x
+
+FedyaOS 0.2.0 рассчитана на Zest 10.x (форк CircuitPython 10.0+). Что важно знать:
+
+| Изменение в CircuitPython 10 | Как учтено в FedyaOS |
+|---|---|
+| Удалён `sys.print_exception()` | `fedyaos.compat.print_exception()` печатает traceback через `traceback.print_exception`. `log_exception()` вызывает его, если `sys.print_exception` недоступен, поэтому traceback’и из `fedyalib.Logger.exception` не теряются |
+| `sys.implementation.version == (10, x, y)` | `fedyaos.runtime_version()` и `resolve_zest_version()` считают это версией Zest; `min_zest_version: "10.0.0"` проверяется без ручной настройки |
+| Бандлы библиотек различаются по мажорной версии | HTTP-зависимости берутся из `10.x` bundle; в README/гайде это указано явно |
+| Изменения `mpy`-формата между 9.x и 10.x | FedyaOS распространяется в `.py`; собственные `.mpy` собирайте под конкретную прошивку |
+| Мини-TOML `settings.toml` | Плоские `KEY = value`; `[table]` превращается в `table.key`, массивы не поддерживаются |
+
+Проверяемые на развёртывании признаки корректной работы:
+`fedyalib.__version__ == "0.1.0"`, `fedyaos.runtime_version()` возвращает `10.x.y`, в `plugins_state.json` у `example_hello` стоит `loaded`.
 
 ## Форки и аппаратная интеграция
 
@@ -378,6 +410,17 @@ HTTP-запрос выполняется синхронно и блокируе�
 - **Изоляция плагинов — это изоляция исключений, не security sandbox.** CircuitPython выполняет Python-код плагинов с доступом к файловой системе и железу. Устанавливайте только доверенные плагины; не вызывайте `ctx.off("event")` без конкретного обработчика, чтобы не удалить чужие подписки.
 - **OTA доверяет настроенному серверу.** Используйте HTTPS и контролируйте доступ к публикации манифестов/артефактов. В `fedyalib 0.1.0` нет контракта криптографической подписи пакета; FedyaOS не выдумывает несовместимый API. Не передавайте секреты в query-параметрах URL — HTTP-заголовок Authorization формируется SDK автоматически.
 - **Потеря питания отличается от перехваченной ошибки.** Двухфазный `apply_staged()` откатывает перехваченные сбои. При отключении питания в короткой фазе rename могут остаться `.bak`; очистка при старте специально их сохраняет для диагностики/ручного восстановления.
-- **Неизвестная версия Zest.** Контракт `is_zest_compatible(manifest, None)` разрешает работу, потому что проверить версию невозможно. Для строгой проверки задайте `zest_version` через конфиг/`ZEST_VERSION` или аргумент `create_kernel()`.
+- **Версия Zest на CircuitPython 10.x.** FedyaOS берёт её из `sys.implementation.version`, поэтому на штатном Zest 10.x проверка `min_zest_version` работает без ручной настройки. Контракт `is_zest_compatible(manifest, None)` (например, на CPython-host) разрешает работу, потому что версию проверить невозможно; для строгой проверки задайте `zest_version` через конфиг/`ZEST_VERSION` или аргумент `create_kernel()`.
+- **Обратная совместимость.** FedyaOS 0.2.0 требует `fedyalib 0.1.0` и Zest 10.x. Если нужно остаться на прошивке 9.x, используйте FedyaOS 0.1.x: `fedyalib` совместима с обеими ветками, но удалённый в CP 10 `sys.print_exception` там ещё есть.
 - **Однопоточная кооперативная модель.** Долгий обработчик или HTTP-запрос задерживает следующий `TICK`. Не используйте `asyncio`, потоки и блокирующие бесконечные циклы внутри обработчиков.
 - **PSRAM не отменяет фрагментацию и расход Flash.** Не кэшируйте аудио/большие JSON, ограничивайте размеры сообщений, отписывайте замыкания и не пишите Flash на каждом `TICK`.
+
+## Host-тесты
+
+Проверки запускаются на CPython с настоящей `fedyalib` (сеть и железо не нужны):
+
+```bash
+FEDYALIB_PATH=/path/to/fedyalib python3 -m unittest discover -s tests -v
+```
+
+Покрыто: манифесты и пороги версий (`10.0.0`), тонкий `code.py`, отсутствие прямых `sys.print_exception`, `log_exception` на «Zest 10», отсутствие URL/секретов и прямой записи в защищённые файлы, жизненный цикл `READY→TICK→SHUTDOWN→teardown`, `broken`/`incompatible` плагины, сохранение чужих ключей в `plugins_state.json`, очистка `.tmp` с сохранением `.bak`, отказ OTA от зарезервированных/небезопасных путей, полная двухфазная установка и откат при сбое загрузки. Тесты не заменяют прогон на устройстве — см. чек-лист в `FEDYAOS_DEV_GUIDE.md` §8.

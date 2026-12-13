@@ -2,8 +2,8 @@
   "name": "FedyaOS",
   "os_id": "fedyaos",
   "author": "OpenLemon",
-  "version": "0.1.0",
-  "description": "Официальная открытая операционная система умной колонки ФЕДЯ поверх Zest и fedyalib.",
-  "min_zest_version": "9.0.0",
+  "version": "0.2.0",
+  "description": "Официальная открытая операционная система умной колонки ФЕДЯ поверх Zest 10.x и fedyalib 0.1.0.",
+  "min_zest_version": "10.0.0",
   "min_fedyalib_version": "0.1.0"
 }

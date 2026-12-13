@@ -21,6 +21,7 @@ from fedyalib import (
 from . import DEFAULT_PLUGINS_DIR
 from . import __version__ as FEDYAOS_VERSION
 from . import _as_bool, _error_text, _join_path
+from .compat import log_exception
 
 PLUGIN_MANIFEST_FILE = "plugin.json"
 PLUGIN_ENTRY_FILE = "main.py"
@@ -220,8 +221,11 @@ class PluginManager(object):
         try:
             saved = self.ctx.config.update_json(PLUGINS_STATE_FILE, self._pending)
         except Exception as error:  # запись на flash не должна ронять цикл
-            self.ctx.log.exception(
-                "Не удалось сохранить {}", error, PLUGINS_STATE_FILE
+            log_exception(
+                self.ctx.log,
+                "Не удалось сохранить {}",
+                error,
+                PLUGINS_STATE_FILE,
             )
             return False
         if isinstance(saved, dict):
@@ -291,7 +295,12 @@ class PluginManager(object):
             manifest["enabled_by_default"], bool
         ):
             raise PluginError("enabled_by_default должен быть true/false")
-        for field in ("min_fedya_os", "min_zest", "min_fedyalib_version"):
+        for field in (
+            "min_fedya_os",
+            "min_zest",
+            "min_circuitpython",
+            "min_fedyalib_version",
+        ):
             if field in manifest:
                 value = manifest[field]
                 if not isinstance(value, str) or not value.strip():
@@ -306,11 +315,16 @@ class PluginManager(object):
             )
         if not is_compatible(manifest):
             return "требуется более новая fedyalib"
-        required_zest = manifest.get("min_zest")
-        if required_zest:
+        # Zest — форк CircuitPython, поэтому плагин может объявить нижнюю
+        # границу как ``min_zest`` (рекомендуется), так и ``min_circuitpython``.
+        # Оба поля проверяются одним контрактом fedyalib.
+        for field in ("min_zest", "min_circuitpython"):
+            required_zest = manifest.get(field)
+            if not required_zest:
+                continue
             zest_manifest = {"min_zest_version": required_zest}
             if not is_zest_compatible(zest_manifest, self.zest_version):
-                return "требуется Zest >= {} (текущая {})".format(
+                return "требуется Zest/CircuitPython >= {} (текущая {})".format(
                     required_zest, self.zest_version
                 )
         return ""
@@ -394,7 +408,8 @@ class PluginManager(object):
             try:
                 self.ctx.off(name, handler)
             except Exception as error:
-                self.ctx.log.exception(
+                log_exception(
+                    self.ctx.log,
                     "Плагин {}: не удалось отписать {}",
                     error,
                     record.plugin_id,
@@ -552,8 +567,11 @@ class PluginManager(object):
                     record.subscriptions = self._new_handlers(snapshot)
                 self._release_record(record)
                 record = None
-            self.ctx.log.exception(
-                "Плагин {} сломан при старте и будет отключён", error, plugin_id
+            log_exception(
+                self.ctx.log,
+                "Плагин {} сломан при старте и будет отключён",
+                error,
+                plugin_id,
             )
             self._change_state(
                 plugin_id,
@@ -687,7 +705,8 @@ class PluginManager(object):
                 handler(event)
             except Exception as error:
                 manager.record_failure(plugin_id, error)
-                manager.ctx.log.exception(
+                log_exception(
+                    manager.ctx.log,
                     "Плагин {}: ошибка обработчика события {}",
                     error,
                     plugin_id,

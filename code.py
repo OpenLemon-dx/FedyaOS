@@ -1,7 +1,7 @@
-"""Точка входа FedyaOS на диске CIRCUITPY."""
+"""Точка входа FedyaOS на диске CIRCUITPY (CircuitPython 10.x / Zest)."""
 
 from fedyalib import get_logger
-from fedyaos import create_kernel
+from fedyaos import create_kernel, log_exception
 
 
 boot_log = get_logger("fedyaos.boot")
@@ -19,7 +19,9 @@ try:
 except KeyboardInterrupt:
     pass
 except Exception as error:
-    boot_log.exception("FedyaOS остановлена после фатальной ошибки запуска", error)
+    # log_exception гарантирует traceback на Zest 10, где удалён
+    # sys.print_exception (внутри fedyalib он вызывается best-effort).
+    log_exception(boot_log, "FedyaOS остановлена после фатальной ошибки запуска", error)
 finally:
     try:
         if ctx is not None:

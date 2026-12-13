@@ -1,0 +1,13 @@
+# Байткод и кеши host-тестов на CPython.
+__pycache__/
+*.py[cod]
+
+# Локальные артефакты CircuitPython, которые не должны попадать в Git.
+*.tmp
+*.bak
+
+# Пользовательские файлы устройства: создаются на CIRCUITPY, не в репозитории.
+settings.toml
+user_config.json
+plugins_state.json
+state.json
